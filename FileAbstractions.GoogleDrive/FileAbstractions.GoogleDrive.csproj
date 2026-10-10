@@ -1,0 +1,39 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <Version>0.1.0</Version>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <GeneratePackageOnBuild>True</GeneratePackageOnBuild>
+    <Title>FileAbstractions.GoogleDrive</Title>
+    <Authors>Ori Almagor</Authors>
+    <Description>An implementation of FileAbstractions via Google Drive.</Description>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <RepositoryUrl>https://github.com/Bip901/FileAbstractions</RepositoryUrl>
+    <PackageProjectUrl>https://github.com/Bip901/FileAbstractions</PackageProjectUrl>
+    <RepositoryType>Git</RepositoryType>
+    <PackageTags>filesystem abstraction googledrive</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <DocumentationFile>
+      $(MSBuildProjectDirectory)/bin/$(Configuration)/$(TargetFramework)/FileAbstractions.GoogleDrive.xml</DocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="README.md">
+      <Pack>True</Pack>
+      <PackagePath>\</PackagePath>
+    </None>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\FileAbstractions\FileAbstractions.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Google.Apis.Drive.v3" Version="1.79.0.4357" />
+  </ItemGroup>
+</Project>

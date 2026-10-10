@@ -1,4 +1,6 @@
 <Solution>
   <Project Path="FileAbstractions/FileAbstractions.csproj" />
   <Project Path="FileAbstractions.Tests/FileAbstractions.Tests.csproj" />
+  <Project Path="FileAbstractions.GoogleDrive/FileAbstractions.GoogleDrive.csproj" />
+  <Project Path="FileAbstractions.GoogleDrive.Tests/FileAbstractions.GoogleDrive.Tests.csproj" />
 </Solution>
