@@ -56,7 +56,19 @@ public interface IVirtualDirectory : IVirtualFileOrDirectory
     /// Enumerates the direct children of this directory.
     /// </summary>
     /// <exception cref="DirectoryNotFoundException"/>
+    /// <exception cref="OperationCanceledException"/>
     IAsyncEnumerable<FileEntry> ListChildren(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Enumerates the direct children of this directory.
+    /// When implemented by a concrete class, yields null between response chunks that are not immediately available, e.g. require an additional round-trip to complete.
+    /// </summary>
+    /// <exception cref="DirectoryNotFoundException"/>
+    /// <exception cref="OperationCanceledException"/>
+    IAsyncEnumerable<FileEntry?> ListChildren_WithPageIndicators(CancellationToken cancellationToken)
+    {
+        return ListChildren(cancellationToken);
+    }
 
     /// <summary>
     /// Returns the descendant directory specified by the given relative path, for example a/b/c, where an empty string returns this.
