@@ -29,6 +29,7 @@ public interface IVirtualDirectory : IVirtualFileOrDirectory
     /// Returns the child file or directory with the given name.
     /// If you already know whether you expect a file or a directory, use <see cref="GetChildFile"/> or <see cref="GetChildDir"/> instead.
     /// </summary>
+    /// <exception cref="ArgumentException"/>
     /// <exception cref="FileNotFoundException"/>
     /// <exception cref="NotSupportedException"/>
     /// <remarks>
@@ -42,6 +43,7 @@ public interface IVirtualDirectory : IVirtualFileOrDirectory
     /// <summary>
     /// Creates an empty directory.
     /// </summary>
+    /// <exception cref="ArgumentException"/>
     /// <exception cref="DirectoryNotFoundException"/>
     /// <exception cref="IOException"/>
     /// <exception cref="OperationCanceledException"/>
