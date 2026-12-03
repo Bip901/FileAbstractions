@@ -125,17 +125,21 @@ public abstract class LocalFileOrDirectory(string localPath) : IMovable, IVirtua
     /// <exception cref="ArgumentException">The name was invalid.</exception>
     public static void SanitizeName(ReadOnlySpan<char> name)
     {
-        if (name.Contains(Path.DirectorySeparatorChar) || name.Contains(Path.AltDirectorySeparatorChar))
-        {
-            throw new ArgumentException("File name must not include a directory separator.", nameof(name));
-        }
         if (name.IsEmpty)
         {
             throw new ArgumentException("Name cannot be empty", nameof(name));
         }
+        if (name.Contains('\0'))
+        {
+            throw new ArgumentException($"File name must not contain a null byte.", nameof(name));
+        }
         if (name == "." || name == "..")
         {
-            throw new ArgumentException($"Special directory '{nameof(name)}' is not supported", nameof(name));
+            throw new ArgumentException($"Special directory '{name}' is not allowed.", nameof(name));
+        }
+        if (name.Contains(Path.DirectorySeparatorChar) || name.Contains(Path.AltDirectorySeparatorChar))
+        {
+            throw new ArgumentException("File name must not include a directory separator.", nameof(name));
         }
     }
 }

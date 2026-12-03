@@ -22,12 +22,13 @@ Therefore, it's logical to do the filesystem abstraction at the application laye
 
 ### Path Format
 
-* The contract of all interfaces is to use [pure virtual paths](FileAbstractions/PathParser.cs), where directories are separated with a forward slash ('/'), regardless of the operating system.
+* The contract of all interfaces is to use [pure virtual paths](FileAbstractions/PathParser.cs), where directories are separated with a forward slash ('/'), regardless of the underlying filesystem.
     * Despite this, [LocalDirectory](./FileAbstractions/Implementations/LocalDirectory.cs) sanitizes '\\' on Windows to prevent unexpected behavior.
     
     * A trailing '/' in directory paths is allowed in some contexts.
 
-* Special directories "." and ".." are deliberately **not** supported.
+* Special directories "." and ".." are deliberately **not** supported by the `LocalDirectory` implementation.
+You may support them in your own filesystem implementations.
 
 ### Files and Directories API
 

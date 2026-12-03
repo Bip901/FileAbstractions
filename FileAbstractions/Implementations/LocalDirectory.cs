@@ -103,15 +103,13 @@ public class LocalDirectory(string localPath) : LocalFileOrDirectory(localPath),
     /// <inheritdoc/>
     public IVirtualDirectory GetDescendantDirectory(ReadOnlySpan<char> relativePath)
     {
-        SanitizeRelativePath(relativePath);
-        return NewDir(Path.Join(LocalPath, relativePath));
+        return NewDir(LocalPathJoin(relativePath.ToString()));
     }
 
     /// <inheritdoc/>
     public IVirtualFile GetDescendantFile(ReadOnlySpan<char> relativePath)
     {
-        SanitizeRelativePath(relativePath);
-        return NewFile(Path.Join(LocalPath, relativePath));
+        return NewFile(LocalPathJoin(relativePath.ToString()));
     }
 
     private LocalFile NewFile(string path)
@@ -124,34 +122,32 @@ public class LocalDirectory(string localPath) : LocalFileOrDirectory(localPath),
         return new LocalDirectory(path) { FileShare = FileShare };
     }
 
-    private static void SanitizeRelativePath(ReadOnlySpan<char> relativePath)
+    private string LocalPathJoin(string pureRelativePath)
     {
-        if (Path.IsPathRooted(relativePath))
-        {
-            throw new ArgumentException($"Path must be relative: '{relativePath}'", nameof(relativePath));
-        }
-        if (
-            Path.DirectorySeparatorChar != PathParser.DIRECTORY_SEPARATOR_CHAR
-            && relativePath.Contains(Path.DirectorySeparatorChar)
+        SanitizeRelativePath(pureRelativePath);
+        // It just so happens that the pure path format matches that of practically all file systems.
+        // (This was chosen deliberately, of course).
+        // Therefore, use the sanitized relativePath directly as a local filesystem path.
+        return Path.Join(LocalPath, pureRelativePath);
+    }
+
+    /// <exception cref="ArgumentException">The relative path was invalid.</exception>
+    private static void SanitizeRelativePath(string pureRelativePath)
+    {
+        foreach (
+            ReadOnlyMemory<char> part in PathParser.IterateOverParts(pureRelativePath, allowTrailingSeparator: false)
         )
         {
-            throw new ArgumentException(
-                $"The current operating system does not allow '{Path.DirectorySeparatorChar}' in file names",
-                nameof(relativePath)
-            );
+            if (part.Length == 0)
+            {
+                throw new ArgumentException("Path must be relative, not absolute!", nameof(pureRelativePath));
+            }
+            SanitizeName(part.Span);
         }
-        ReadOnlySpan<char> remaining = relativePath;
-        while (!remaining.IsEmpty)
+        // On Windows, relative paths can be rooted, e.g. "C:Folder". We don't want to allow them.
+        if (Path.IsPathRooted(pureRelativePath))
         {
-            remaining = PathParser.StripFirstComponent(remaining, out ReadOnlySpan<char> component);
-            if (component == ".")
-            {
-                throw new ArgumentException($"File name '.' is not supported: '{relativePath}'", nameof(relativePath));
-            }
-            if (component == "..")
-            {
-                throw new ArgumentException($"File name '..' is not supported: '{relativePath}'", nameof(relativePath));
-            }
+            throw new ArgumentException("Path must not be rooted!", nameof(pureRelativePath));
         }
     }
 }
