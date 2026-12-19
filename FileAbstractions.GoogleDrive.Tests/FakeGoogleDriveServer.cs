@@ -51,8 +51,8 @@ internal sealed class FakeGoogleDriveServer
     public DriveService CreateService()
     {
         RecordingHttpMessageHandler handler = new(Handle);
-        HttpClientFromMessageHandlerFactory factory = new(_ =>
-            new HttpClientFromMessageHandlerFactory.ConfiguredHttpMessageHandler(handler, false, false)
+        HttpClientFromMessageHandlerFactory factory = new(
+            _ => new HttpClientFromMessageHandlerFactory.ConfiguredHttpMessageHandler(handler, false, false)
         );
         return new DriveService(new BaseClientService.Initializer { HttpClientFactory = factory });
     }
@@ -98,25 +98,38 @@ internal sealed class FakeGoogleDriveServer
             );
         }
 
-        if (query.TryGetValue("orderBy", out string? orderBy) && string.Equals(orderBy, "createdTime", StringComparison.Ordinal))
+        if (
+            query.TryGetValue("orderBy", out string? orderBy)
+            && string.Equals(orderBy, "createdTime", StringComparison.Ordinal)
+        )
         {
-            matches = matches.OrderBy(file => file.CreatedTime ?? DateTimeOffset.MaxValue).ThenBy(file => file.Id, StringComparer.Ordinal);
+            matches = matches
+                .OrderBy(file => file.CreatedTime ?? DateTimeOffset.MaxValue)
+                .ThenBy(file => file.Id, StringComparer.Ordinal);
         }
         else
         {
-            matches = matches.OrderBy(file => file.Name, StringComparer.Ordinal).ThenBy(file => file.Id, StringComparer.Ordinal);
+            matches = matches
+                .OrderBy(file => file.Name, StringComparer.Ordinal)
+                .ThenBy(file => file.Id, StringComparer.Ordinal);
         }
 
         List<FakeDriveFile> ordered = matches.ToList();
         int start = 0;
-        if (query.TryGetValue("pageToken", out string? pageToken) && int.TryParse(pageToken, CultureInfo.InvariantCulture, out int parsedToken))
+        if (
+            query.TryGetValue("pageToken", out string? pageToken)
+            && int.TryParse(pageToken, CultureInfo.InvariantCulture, out int parsedToken)
+        )
         {
             start = parsedToken;
         }
 
         int pageSize = ordered.Count - start;
         int requestedPageSize = pageSize;
-        if (query.TryGetValue("pageSize", out string? pageSizeText) && int.TryParse(pageSizeText, CultureInfo.InvariantCulture, out int parsedPageSize))
+        if (
+            query.TryGetValue("pageSize", out string? pageSizeText)
+            && int.TryParse(pageSizeText, CultureInfo.InvariantCulture, out int parsedPageSize)
+        )
         {
             requestedPageSize = parsedPageSize;
         }
@@ -130,18 +143,23 @@ internal sealed class FakeGoogleDriveServer
         int nextIndex = start + page.Count;
         string? nextPageToken = nextIndex < ordered.Count ? nextIndex.ToString(CultureInfo.InvariantCulture) : null;
 
-        string response = JsonSerializer.Serialize(new
-        {
-            nextPageToken,
-            files = page.Select(file => new
+        string response = JsonSerializer.Serialize(
+            new
             {
-                id = file.Id,
-                name = file.Name,
-                mimeType = file.MimeType,
-                size = file.Size?.ToString(CultureInfo.InvariantCulture),
-                modifiedTime = file.ModifiedTime?.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture),
-            }).ToArray(),
-        });
+                nextPageToken,
+                files = page.Select(file => new
+                    {
+                        id = file.Id,
+                        name = file.Name,
+                        mimeType = file.MimeType,
+                        size = file.Size?.ToString(CultureInfo.InvariantCulture),
+                        modifiedTime = file
+                            .ModifiedTime?.ToUniversalTime()
+                            .ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture),
+                    })
+                    .ToArray(),
+            }
+        );
         return Json(HttpStatusCode.OK, response);
     }
 
@@ -203,7 +221,10 @@ internal sealed class FakeGoogleDriveServer
             this.respond = respond;
         }
 
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken
+        )
         {
             cancellationToken.ThrowIfCancellationRequested();
             return Task.FromResult(respond(request));

@@ -1,5 +1,4 @@
 <Project Sdk="Microsoft.NET.Sdk">
-
   <PropertyGroup>
     <ImplicitUsings>disable</ImplicitUsings>
     <Nullable>enable</Nullable>
@@ -20,5 +19,4 @@
   <ItemGroup>
     <ProjectReference Include="..\FileAbstractions\FileAbstractions.csproj" />
   </ItemGroup>
-
 </Project>
