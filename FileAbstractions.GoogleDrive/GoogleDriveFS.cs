@@ -23,6 +23,11 @@ public sealed class GoogleDriveFS
     public const string MyDriveSpace = "drive";
 
     /// <summary>
+    /// The MIME type used by Google Drive folders.
+    /// </summary>
+    public const string FolderMimeType = "application/vnd.google-apps.folder";
+
+    /// <summary>
     /// The underlying drive service. This is thread-safe.
     /// </summary>
     public DriveService DriveService { get; }

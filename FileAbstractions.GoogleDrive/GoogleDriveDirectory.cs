@@ -78,7 +78,7 @@ public class GoogleDriveDirectory : IVirtualDirectory
                     cancellationToken.ThrowIfCancellationRequested();
                     bool isDirectory = string.Equals(
                         file.MimeType,
-                        "application/vnd.google-apps.folder",
+                        GoogleDriveFS.FolderMimeType,
                         StringComparison.Ordinal
                     );
                     yield return new FileEntry(

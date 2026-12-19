@@ -9,7 +9,12 @@ public class GoogleDriveDirectoryTests
     {
         DateTimeOffset modified = new(2024, 3, 4, 5, 6, 7, TimeSpan.Zero);
         FakeGoogleDriveServer server = new(
-            new FakeDriveFile(Id: "folder-1", ParentId: "root", Name: "docs", MimeType: "application/vnd.google-apps.folder"),
+            new FakeDriveFile(
+                Id: "folder-1",
+                ParentId: "root",
+                Name: "docs",
+                MimeType: GoogleDriveFS.FolderMimeType
+            ),
             new FakeDriveFile(Id: "file-1", ParentId: "root", Name: "notes.txt", MimeType: "text/plain", Size: 123, ModifiedTime: modified),
             new FakeDriveFile(Id: "other", ParentId: "somewhere-else", Name: "ignored.txt")
         );
@@ -29,7 +34,12 @@ public class GoogleDriveDirectoryTests
     public async Task ListChildrenResolvesNestedDirectoryPath()
     {
         FakeGoogleDriveServer server = new(
-            new FakeDriveFile(Id: "dir-id", ParentId: "root", Name: "dir", MimeType: "application/vnd.google-apps.folder"),
+            new FakeDriveFile(
+                Id: "dir-id",
+                ParentId: "root",
+                Name: "dir",
+                MimeType: GoogleDriveFS.FolderMimeType
+            ),
             new FakeDriveFile(Id: "child-id", ParentId: "dir-id", Name: "child.txt", MimeType: "text/plain", Size: 1)
         );
         GoogleDriveDirectory directory = new(new GoogleDriveFS(server.CreateService()), relativePath: "dir");
