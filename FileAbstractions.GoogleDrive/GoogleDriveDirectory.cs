@@ -11,21 +11,15 @@ namespace FileAbstractions.GoogleDrive;
 /// <summary>
 /// An implementation of <see cref="IVirtualDirectory"/> backed by Google Drive.
 /// </summary>
-public class GoogleDriveDirectory : IVirtualDirectory
+public class GoogleDriveDirectory : GoogleDriveFileOrDirectory, IVirtualDirectory
 {
-    private readonly GoogleDriveFS googleDriveFS;
-    private readonly string relativePath;
-
     /// <summary>
     /// Creates a new <see cref="GoogleDriveDirectory"/>.
     /// </summary>
     /// <param name="googleDriveFS">The Google Drive filesystem instance.</param>
     /// <param name="relativePath">The relative path of this directory from the <paramref name="googleDriveFS"/> root directory.</param>
     public GoogleDriveDirectory(GoogleDriveFS googleDriveFS, string relativePath)
-    {
-        this.googleDriveFS = googleDriveFS;
-        this.relativePath = relativePath;
-    }
+        : base(googleDriveFS, relativePath) { }
 
     /// <inheritdoc/>
     public IVirtualFile GetChildFile(ReadOnlySpan<char> name)
@@ -36,7 +30,8 @@ public class GoogleDriveDirectory : IVirtualDirectory
     /// <inheritdoc/>
     public IVirtualDirectory GetChildDir(ReadOnlySpan<char> name)
     {
-        throw new NotImplementedException();
+        SanitizeName(name);
+        return NewDir(JoinRelativePath(name.ToString()));
     }
 
     /// <inheritdoc/>
@@ -73,16 +68,16 @@ public class GoogleDriveDirectory : IVirtualDirectory
         [EnumeratorCancellation] CancellationToken cancellationToken
     )
     {
-        string folderId = await googleDriveFS.GetFileIdAsync(relativePath, cancellationToken);
+        string folderId = await FileSystem.GetFileIdAsync(RelativePath, cancellationToken);
         string? pageToken = null;
         do
         {
-            FilesResource.ListRequest request = googleDriveFS.DriveService.Files.List();
+            FilesResource.ListRequest request = FileSystem.DriveService.Files.List();
             request.Q = $"'{GoogleDriveFS.EscapeDriveQueryStringLiteral(folderId)}' in parents and trashed=false";
             request.Fields = "nextPageToken,files(id,name,mimeType,size,modifiedTime)";
             request.PageToken = pageToken;
             request.PageSize = 500;
-            request.Spaces = googleDriveFS.Spaces;
+            request.Spaces = FileSystem.Spaces;
 
             FileList result = await request.ExecuteAsync(cancellationToken);
             pageToken = result.NextPageToken;
@@ -119,43 +114,45 @@ public class GoogleDriveDirectory : IVirtualDirectory
     }
 
     /// <inheritdoc/>
-    public Task RenameAsync(string newName, bool allowOverwrite, CancellationToken cancellationToken)
+    public IVirtualDirectory GetDescendantDirectory(ReadOnlySpan<char> relativePath)
     {
-        throw new NotImplementedException();
+        if (relativePath.IsEmpty)
+        {
+            return this;
+        }
+        return NewDir(GoogleDrivePathJoin(relativePath.ToString()));
     }
 
-    /// <inheritdoc/>
-    public Task MoveToAsync(
-        IVirtualDirectory newParent,
-        string newName,
-        bool allowOverwrite,
-        CancellationToken cancellationToken
-    )
+    private GoogleDriveDirectory NewDir(string path)
     {
-        throw new NotImplementedException();
+        return new GoogleDriveDirectory(FileSystem, path);
     }
 
-    /// <inheritdoc/>
-    public Task DeleteAsync(CancellationToken cancellationToken)
+    private string GoogleDrivePathJoin(string pureRelativePath)
     {
-        throw new NotImplementedException();
+        SanitizeRelativePath(pureRelativePath);
+        return JoinRelativePath(pureRelativePath);
     }
 
-    /// <inheritdoc/>
-    public Task<FileAttributes> GetAttributesAsync(CancellationToken cancellationToken)
+    private string JoinRelativePath(string pureRelativePath)
     {
-        throw new NotImplementedException();
+        return RelativePath.Length == 0
+            ? pureRelativePath
+            : $"{RelativePath}{PathParser.DIRECTORY_SEPARATOR_CHAR}{pureRelativePath}";
     }
 
-    /// <inheritdoc/>
-    public Task SetAttributesAsync(FileAttributes attributes, CancellationToken cancellationToken)
+    /// <exception cref="ArgumentException">The relative path was invalid.</exception>
+    private static void SanitizeRelativePath(string pureRelativePath)
     {
-        throw new NotImplementedException();
-    }
-
-    /// <inheritdoc/>
-    public Task<FileSystemAttributes> GetFileSystemAttributesAsync(CancellationToken cancellationToken)
-    {
-        throw new NotImplementedException();
+        foreach (
+            ReadOnlyMemory<char> part in PathParser.IterateOverParts(pureRelativePath, allowTrailingSeparator: false)
+        )
+        {
+            if (part.Length == 0)
+            {
+                throw new ArgumentException("Path must be relative, not absolute!", nameof(pureRelativePath));
+            }
+            SanitizeName(part.Span);
+        }
     }
 }
