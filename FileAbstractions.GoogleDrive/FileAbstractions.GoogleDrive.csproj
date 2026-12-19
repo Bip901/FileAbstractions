@@ -36,4 +36,8 @@
   <ItemGroup>
     <PackageReference Include="Google.Apis.Drive.v3" Version="1.79.0.4357" />
   </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="FileAbstractions.GoogleDrive.Tests" />
+  </ItemGroup>
 </Project>

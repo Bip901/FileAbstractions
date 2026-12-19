@@ -1,0 +1,143 @@
+using System;
+using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
+using Google.Apis.Drive.v3;
+using Google.Apis.Drive.v3.Data;
+
+namespace FileAbstractions.GoogleDrive;
+
+/// <summary>
+/// An instance of a Google Drive FileSystem shared by all files and directories within it.
+/// </summary>
+public sealed class GoogleDriveFS
+{
+    /// <summary>
+    /// An alias for the My Drive root directory ID.
+    /// </summary>
+    public const string MyDriveRootDirectoryId = "root";
+
+    /// <summary>
+    /// The space name of My Drive.
+    /// </summary>
+    public const string MyDriveSpace = "drive";
+
+    /// <summary>
+    /// The underlying drive service. This is thread-safe.
+    /// </summary>
+    public DriveService DriveService { get; }
+
+    /// <summary>
+    /// The ID of the root directory.
+    /// </summary>
+    public string RootDirectoryId { get; }
+
+    /// <summary>
+    /// The spaces this <see cref="GoogleDriveFS"/> instance operates on.
+    /// See <see cref="FilesResource.ListRequest.Spaces"/>.
+    /// </summary>
+    public string Spaces { get; }
+
+    /// <summary>
+    /// Maps relative paths from this filesystem's root to their IDs, where an empty string is the root directory.
+    /// </summary>
+    internal IdCache IdCache { get; }
+
+    private readonly Lock idCacheLock = new();
+
+    /// <summary>
+    /// Creates a new <see cref="GoogleDriveFS"/> instance with the specified <see cref="DriveService"/>.
+    /// </summary>
+    public GoogleDriveFS(
+        DriveService driveService,
+        string rootDirectoryId = MyDriveRootDirectoryId,
+        string spaces = MyDriveSpace,
+        int idCacheCapacity = 100,
+        double idCacheTTL = double.PositiveInfinity
+    )
+    {
+        DriveService = driveService;
+        RootDirectoryId = rootDirectoryId;
+        Spaces = spaces;
+        IdCache = new(idCacheCapacity, idCacheTTL);
+    }
+
+    /// <summary>
+    /// Returns the file/folder ID of the file or folder denoted by the given path.
+    /// </summary>
+    /// <exception cref="ArgumentException"><paramref name="relativePath"/> is not a valid relative path.</exception>
+    /// <exception cref="FileNotFoundException"/>
+    /// <exception cref="OperationCanceledException"/>
+    public Task<string> GetFileIdAsync(string relativePath, CancellationToken cancellationToken)
+    {
+        if (PathParser.IsAbsolute(relativePath))
+        {
+            throw new ArgumentException("Path must be relative, not absolute.", nameof(relativePath));
+        }
+        return GetFileIdInternalAsync(relativePath, cancellationToken);
+    }
+
+    private async Task<string> GetFileIdInternalAsync(string relativePath, CancellationToken cancellationToken)
+    {
+        if (relativePath.Length == 0)
+        {
+            return RootDirectoryId;
+        }
+
+        lock (idCacheLock)
+        {
+            if (IdCache.TryGetValue(relativePath, out LRUCache<string, string>.Entry? entry))
+            {
+                return entry.value;
+            }
+        }
+
+        string parentPath = PathParser
+            .GetParentDirectory(relativePath, out ReadOnlySpan<char> fileName, allowTrailingSeparator: false)
+            .ToString();
+        string name = fileName.ToString();
+        string parentId = await GetFileIdInternalAsync(parentPath, cancellationToken).ConfigureAwait(false);
+        string id =
+            await FindChildIdAsync(parentId, name, cancellationToken).ConfigureAwait(false)
+            ?? throw new FileNotFoundException(
+                $"File or folder '{relativePath}' was not found in Google Drive.",
+                relativePath
+            );
+
+        lock (idCacheLock)
+        {
+            IdCache.Set(relativePath, id);
+        }
+        return id;
+    }
+
+    /// <summary>
+    /// Returns the ID of the oldest-created child named <paramref name="name"/> under <paramref name="parentId"/>, or <see langword="null"/> if none exists.
+    /// </summary>
+    /// <exception cref="OperationCanceledException"/>
+    private async Task<string?> FindChildIdAsync(string parentId, string name, CancellationToken cancellationToken)
+    {
+        FilesResource.ListRequest request = DriveService.Files.List();
+        request.Q =
+            $"'{EscapeDriveQueryStringLiteral(parentId)}' in parents and name='{EscapeDriveQueryStringLiteral(name)}' and trashed=false";
+        request.Fields = "files(id)";
+        request.OrderBy = "createdTime";
+        request.PageSize = 1;
+        request.Spaces = Spaces;
+
+        FileList result = await request.ExecuteAsync(cancellationToken).ConfigureAwait(false);
+        if (result.Files.Count == 0)
+        {
+            return null;
+        }
+        return result.Files[0].Id;
+    }
+
+    /// <summary>
+    /// Escapes a value for use inside a single-quoted Drive query string literal.
+    /// </summary>
+    internal static string EscapeDriveQueryStringLiteral(string value)
+    {
+        return value.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("'", "\\'", StringComparison.Ordinal);
+    }
+}
