@@ -9,21 +9,26 @@ public class GoogleDriveDirectoryTests
     {
         DateTimeOffset modified = new(2024, 3, 4, 5, 6, 7, TimeSpan.Zero);
         FakeGoogleDriveServer server = new(
+            new FakeDriveFile(Id: "folder-1", ParentId: "root", Name: "docs", MimeType: GoogleDriveFS.FolderMimeType),
             new FakeDriveFile(
-                Id: "folder-1",
+                Id: "file-1",
                 ParentId: "root",
-                Name: "docs",
-                MimeType: GoogleDriveFS.FolderMimeType
+                Name: "notes.txt",
+                MimeType: "text/plain",
+                Size: 123,
+                ModifiedTime: modified
             ),
-            new FakeDriveFile(Id: "file-1", ParentId: "root", Name: "notes.txt", MimeType: "text/plain", Size: 123, ModifiedTime: modified),
             new FakeDriveFile(Id: "other", ParentId: "somewhere-else", Name: "ignored.txt")
         );
         GoogleDriveDirectory directory = new(new GoogleDriveFS(server.CreateService()), relativePath: "");
 
-        List<FileEntry> children = await ToListAsync(directory.ListChildren(CancellationToken.None));
+        List<FileEntry> children = await ToListAsync(directory.ListChildren(TestContext.Current.CancellationToken));
 
         Assert.Equal(2, children.Count);
-        Assert.Contains(children, child => child.Name == "docs" && child.IsDirectory && child.Attributes.FileSize == null);
+        Assert.Contains(
+            children,
+            child => child.Name == "docs" && child.IsDirectory && child.Attributes.FileSize == null
+        );
         FileEntry file = Assert.Single(children, child => child.Name == "notes.txt");
         Assert.False(file.IsDirectory);
         Assert.Equal(123UL, file.Attributes.FileSize);
@@ -34,17 +39,12 @@ public class GoogleDriveDirectoryTests
     public async Task ListChildrenResolvesNestedDirectoryPath()
     {
         FakeGoogleDriveServer server = new(
-            new FakeDriveFile(
-                Id: "dir-id",
-                ParentId: "root",
-                Name: "dir",
-                MimeType: GoogleDriveFS.FolderMimeType
-            ),
+            new FakeDriveFile(Id: "dir-id", ParentId: "root", Name: "dir", MimeType: GoogleDriveFS.FolderMimeType),
             new FakeDriveFile(Id: "child-id", ParentId: "dir-id", Name: "child.txt", MimeType: "text/plain", Size: 1)
         );
         GoogleDriveDirectory directory = new(new GoogleDriveFS(server.CreateService()), relativePath: "dir");
 
-        List<FileEntry> children = await ToListAsync(directory.ListChildren(CancellationToken.None));
+        List<FileEntry> children = await ToListAsync(directory.ListChildren(TestContext.Current.CancellationToken));
 
         FileEntry child = Assert.Single(children);
         Assert.Equal("child.txt", child.Name);
@@ -64,7 +64,7 @@ public class GoogleDriveDirectoryTests
         };
         GoogleDriveDirectory directory = new(new GoogleDriveFS(server.CreateService()), relativePath: "");
 
-        List<FileEntry> children = await ToListAsync(directory.ListChildren(CancellationToken.None));
+        List<FileEntry> children = await ToListAsync(directory.ListChildren(TestContext.Current.CancellationToken));
 
         Assert.Equal(new[] { "a.txt", "b.txt", "c.txt" }, children.Select(child => child.Name).ToArray());
         Assert.True(server.RequestCount >= 2);

@@ -10,7 +10,7 @@ public class GoogleDriveFSTests
         FakeGoogleDriveServer server = new();
         GoogleDriveFS fs = new(server.CreateService(), rootDirectoryId: "custom-root");
 
-        string id = await fs.GetFileIdAsync("", CancellationToken.None);
+        string id = await fs.GetFileIdAsync("", TestContext.Current.CancellationToken);
 
         Assert.Equal("custom-root", id);
         Assert.Equal(0, server.RequestCount);
@@ -25,8 +25,8 @@ public class GoogleDriveFSTests
         );
         GoogleDriveFS fs = new(server.CreateService());
 
-        string dirId = await fs.GetFileIdAsync("dir", CancellationToken.None);
-        string fileId = await fs.GetFileIdAsync("dir/file.txt", CancellationToken.None);
+        string dirId = await fs.GetFileIdAsync("dir", TestContext.Current.CancellationToken);
+        string fileId = await fs.GetFileIdAsync("dir/file.txt", TestContext.Current.CancellationToken);
 
         Assert.Equal("dir-id", dirId);
         Assert.Equal("file-id", fileId);
@@ -41,9 +41,9 @@ public class GoogleDriveFSTests
         );
         GoogleDriveFS fs = new(server.CreateService(), idCacheTTL: double.PositiveInfinity);
 
-        string first = await fs.GetFileIdAsync("dir/file.txt", CancellationToken.None);
+        string first = await fs.GetFileIdAsync("dir/file.txt", TestContext.Current.CancellationToken);
         int requestsAfterFirstResolution = server.RequestCount;
-        string second = await fs.GetFileIdAsync("dir/file.txt", CancellationToken.None);
+        string second = await fs.GetFileIdAsync("dir/file.txt", TestContext.Current.CancellationToken);
 
         Assert.Equal("file-id", first);
         Assert.Equal("file-id", second);
@@ -56,11 +56,11 @@ public class GoogleDriveFSTests
         FakeGoogleDriveServer server = new(new FakeDriveFile(Id: "file-id", ParentId: "root", Name: "file.txt"));
         GoogleDriveFS fs = new(server.CreateService(), idCacheTTL: 0);
 
-        _ = await fs.GetFileIdAsync("file.txt", CancellationToken.None);
+        _ = await fs.GetFileIdAsync("file.txt", TestContext.Current.CancellationToken);
         int requestsAfterFirstResolution = server.RequestCount;
-        _ = await fs.GetFileIdAsync("file.txt", CancellationToken.None);
+        _ = await fs.GetFileIdAsync("file.txt", TestContext.Current.CancellationToken);
 
-        Assert.Equal("file-id", await fs.GetFileIdAsync("file.txt", CancellationToken.None));
+        Assert.Equal("file-id", await fs.GetFileIdAsync("file.txt", TestContext.Current.CancellationToken));
         Assert.True(server.RequestCount > requestsAfterFirstResolution);
     }
 
@@ -71,7 +71,7 @@ public class GoogleDriveFSTests
         GoogleDriveFS fs = new(server.CreateService());
 
         FileNotFoundException exception = await Assert.ThrowsAsync<FileNotFoundException>(() =>
-            fs.GetFileIdAsync("dir/missing.txt", CancellationToken.None)
+            fs.GetFileIdAsync("dir/missing.txt", TestContext.Current.CancellationToken)
         );
 
         Assert.Contains("dir/missing.txt", exception.Message);
@@ -81,12 +81,22 @@ public class GoogleDriveFSTests
     public async Task DuplicateNamesResolveToOldestCreatedFile()
     {
         FakeGoogleDriveServer server = new(
-            new FakeDriveFile(Id: "newer", ParentId: "root", Name: "report.txt", CreatedTime: new DateTimeOffset(2024, 2, 1, 0, 0, 0, TimeSpan.Zero)),
-            new FakeDriveFile(Id: "oldest", ParentId: "root", Name: "report.txt", CreatedTime: new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero))
+            new FakeDriveFile(
+                Id: "newer",
+                ParentId: "root",
+                Name: "report.txt",
+                CreatedTime: new DateTimeOffset(2024, 2, 1, 0, 0, 0, TimeSpan.Zero)
+            ),
+            new FakeDriveFile(
+                Id: "oldest",
+                ParentId: "root",
+                Name: "report.txt",
+                CreatedTime: new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero)
+            )
         );
         GoogleDriveFS fs = new(server.CreateService());
 
-        string id = await fs.GetFileIdAsync("report.txt", CancellationToken.None);
+        string id = await fs.GetFileIdAsync("report.txt", TestContext.Current.CancellationToken);
 
         Assert.Equal("oldest", id);
     }
@@ -98,7 +108,7 @@ public class GoogleDriveFSTests
         FakeGoogleDriveServer server = new(new FakeDriveFile(Id: "special-id", ParentId: "root", Name: name));
         GoogleDriveFS fs = new(server.CreateService());
 
-        string id = await fs.GetFileIdAsync(name, CancellationToken.None);
+        string id = await fs.GetFileIdAsync(name, TestContext.Current.CancellationToken);
 
         Assert.Equal("special-id", id);
     }
@@ -112,7 +122,9 @@ public class GoogleDriveFSTests
         FakeGoogleDriveServer server = new(new FakeDriveFile(Id: "file-id", ParentId: "root", Name: "a"));
         GoogleDriveFS fs = new(server.CreateService());
 
-        await Assert.ThrowsAsync<ArgumentException>(() => fs.GetFileIdAsync(path, CancellationToken.None));
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            fs.GetFileIdAsync(path, TestContext.Current.CancellationToken)
+        );
         Assert.Equal(0, server.RequestCount);
     }
 
