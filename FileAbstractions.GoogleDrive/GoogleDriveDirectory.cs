@@ -56,7 +56,22 @@ public class GoogleDriveDirectory : IVirtualDirectory
     }
 
     /// <inheritdoc/>
-    public async IAsyncEnumerable<FileEntry> ListChildren([EnumeratorCancellation] CancellationToken cancellationToken)
+    public IAsyncEnumerable<FileEntry> ListChildren(CancellationToken cancellationToken)
+    {
+        return (IAsyncEnumerable<FileEntry>)
+            ListChildren_Internal(emitPageIndicators: false, cancellationToken: cancellationToken);
+    }
+
+    /// <inheritdoc/>
+    public IAsyncEnumerable<FileEntry?> ListChildren_WithPageIndicators(CancellationToken cancellationToken)
+    {
+        return ListChildren_Internal(emitPageIndicators: true, cancellationToken: cancellationToken);
+    }
+
+    private async IAsyncEnumerable<FileEntry?> ListChildren_Internal(
+        bool emitPageIndicators,
+        [EnumeratorCancellation] CancellationToken cancellationToken
+    )
     {
         string folderId = await googleDriveFS.GetFileIdAsync(relativePath, cancellationToken);
         string? pageToken = null;
@@ -70,12 +85,12 @@ public class GoogleDriveDirectory : IVirtualDirectory
             request.Spaces = googleDriveFS.Spaces;
 
             FileList result = await request.ExecuteAsync(cancellationToken);
+            pageToken = result.NextPageToken;
 
-            if (result.Files != null)
+            if (result.Files is not null)
             {
-                foreach (var file in result.Files)
+                foreach (File file in result.Files)
                 {
-                    cancellationToken.ThrowIfCancellationRequested();
                     bool isDirectory = string.Equals(
                         file.MimeType,
                         GoogleDriveFS.FolderMimeType,
@@ -92,9 +107,15 @@ public class GoogleDriveDirectory : IVirtualDirectory
                     );
                 }
             }
-
-            pageToken = result.NextPageToken;
-        } while (!string.IsNullOrEmpty(pageToken));
+            if (string.IsNullOrEmpty(pageToken))
+            {
+                break;
+            }
+            if (emitPageIndicators)
+            {
+                yield return null;
+            }
+        } while (true);
     }
 
     /// <inheritdoc/>

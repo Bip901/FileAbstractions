@@ -131,7 +131,7 @@ public sealed class GoogleDriveFS
         request.Spaces = Spaces;
 
         FileList result = await request.ExecuteAsync(cancellationToken).ConfigureAwait(false);
-        if (result.Files.Count == 0)
+        if (result.Files is null || result.Files.Count == 0)
         {
             return null;
         }
