@@ -103,6 +103,10 @@ public class LocalDirectory(string localPath) : LocalFileOrDirectory(localPath),
     /// <inheritdoc/>
     public IVirtualDirectory GetDescendantDirectory(ReadOnlySpan<char> relativePath)
     {
+        if (relativePath.IsEmpty)
+        {
+            return this;
+        }
         return NewDir(LocalPathJoin(relativePath.ToString()));
     }
 
