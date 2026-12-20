@@ -1,6 +1,8 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using Google.Apis.Drive.v3;
+using Google.Apis.Drive.v3.Data;
 
 namespace FileAbstractions.GoogleDrive;
 
@@ -68,9 +70,31 @@ public class GoogleDriveFileOrDirectory(GoogleDriveFS googleDriveFS, string rela
     }
 
     /// <inheritdoc/>
-    public Task<FileSystemAttributes> GetFileSystemAttributesAsync(CancellationToken cancellationToken)
+    public async Task<FileSystemAttributes> GetFileSystemAttributesAsync(CancellationToken cancellationToken)
     {
-        throw new NotImplementedException();
+        AboutResource.GetRequest request = FileSystem.DriveService.About.Get();
+        request.Fields = "storageQuota(limit,usage,usageInDrive)";
+        About about = await request.ExecuteAsync(cancellationToken).ConfigureAwait(false);
+
+        About.StorageQuotaData quota = about.StorageQuota;
+        if (quota is null)
+        {
+            return new FileSystemAttributes();
+        }
+        if (quota.Limit is not long limit)
+        {
+            limit = long.MaxValue;
+        }
+        long driveUsage = quota.UsageInDrive.GetValueOrDefault();
+        long totalUsage = quota.Usage.GetValueOrDefault();
+        long totalFreeSpace = Math.Max(0, limit - driveUsage);
+        long availableFreeSpace = Math.Clamp(limit - totalUsage, 0, totalFreeSpace);
+        return new FileSystemAttributes()
+        {
+            TotalSize = limit,
+            TotalFreeSpace = totalFreeSpace,
+            AvailableFreeSpace = availableFreeSpace,
+        };
     }
 
     /// <exception cref="ArgumentException">The name was invalid.</exception>

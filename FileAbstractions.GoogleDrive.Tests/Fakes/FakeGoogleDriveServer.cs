@@ -25,6 +25,8 @@ internal sealed partial class FakeGoogleDriveServer
 
     public int? MaxPageSize { get; init; }
 
+    public FakeStorageQuota? StorageQuota { get; init; }
+
     public DriveService CreateService()
     {
         RecordingHttpMessageHandler handler = new(HandleAsync);
@@ -45,6 +47,8 @@ internal sealed partial class FakeGoogleDriveServer
                 return await HandleCreateAsync(request, cancellationToken).ConfigureAwait(false);
             case "/drive/v3/files" when request.Method == HttpMethod.Get:
                 return HandleList(request);
+            case "/drive/v3/about" when request.Method == HttpMethod.Get:
+                return HandleAbout();
         }
 
         return Json(HttpStatusCode.NotFound, """{"error":{"message":"Unsupported request"}}""");
