@@ -3,27 +3,10 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using Google.Apis.Drive.v3;
-using Google.Apis.Http;
-using Google.Apis.Services;
 
-namespace FileAbstractions.GoogleDrive.Tests;
+namespace FileAbstractions.GoogleDrive.Tests.Fakes;
 
-internal sealed record FakeDriveFile(
-    string Id,
-    string ParentId,
-    string Name,
-    string MimeType = "application/octet-stream",
-    long? Size = null,
-    DateTimeOffset? CreatedTime = null,
-    DateTimeOffset? ModifiedTime = null,
-    bool Trashed = false
-);
-
-/// <summary>
-/// An in-memory fake Google Drive server backed by a <see cref="DriveService"/> HTTP handler.
-/// </summary>
-internal sealed class FakeGoogleDriveServer
+internal sealed partial class FakeGoogleDriveServer
 {
     private static readonly Regex NameQueryPattern = new(
         @"^'((?:\\.|[^'\\])*)' in parents and name\s*=\s*'((?:\\.|[^'\\])*)' and trashed\s*=\s*false$",
@@ -35,43 +18,9 @@ internal sealed class FakeGoogleDriveServer
         RegexOptions.Compiled | RegexOptions.CultureInvariant
     );
 
-    private readonly List<FakeDriveFile> files = [];
-
-    public FakeGoogleDriveServer(params FakeDriveFile[] files)
+    private HttpResponseMessage HandleList(HttpRequestMessage request)
     {
-        this.files.AddRange(files);
-    }
-
-    public int RequestCount => RequestUris.Count;
-
-    public List<Uri> RequestUris { get; } = [];
-
-    public int? MaxPageSize { get; init; }
-
-    public DriveService CreateService()
-    {
-        RecordingHttpMessageHandler handler = new(HandleAsync);
-        HttpClientFromMessageHandlerFactory factory = new(
-            _ => new HttpClientFromMessageHandlerFactory.ConfiguredHttpMessageHandler(handler, false, false)
-        );
-        return new DriveService(new BaseClientService.Initializer { HttpClientFactory = factory, GZipEnabled = false });
-    }
-
-    private async Task<HttpResponseMessage> HandleAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-    {
-        RequestUris.Add(request.RequestUri!);
-
-        if (request.Method == HttpMethod.Post && request.RequestUri!.AbsolutePath == "/drive/v3/files")
-        {
-            return await HandleCreateAsync(request, cancellationToken).ConfigureAwait(false);
-        }
-
-        if (request.Method != HttpMethod.Get || request.RequestUri!.AbsolutePath != "/drive/v3/files")
-        {
-            return Json(HttpStatusCode.NotFound, """{"error":{"message":"Unsupported request"}}""");
-        }
-
-        Dictionary<string, string> query = ParseQuery(request.RequestUri.Query);
+        Dictionary<string, string> query = ParseQuery(request.RequestUri!.Query);
         if (!query.TryGetValue("q", out string? q))
         {
             return Json(HttpStatusCode.BadRequest, """{"error":{"message":"Missing q"}}""");
@@ -168,50 +117,6 @@ internal sealed class FakeGoogleDriveServer
         return Json(HttpStatusCode.OK, response);
     }
 
-    private async Task<HttpResponseMessage> HandleCreateAsync(
-        HttpRequestMessage request,
-        CancellationToken cancellationToken
-    )
-    {
-        string body = await request.Content!.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-        using JsonDocument document = JsonDocument.Parse(body);
-        JsonElement bodyObject = document.RootElement;
-
-        string name = bodyObject.GetProperty("name").GetString()!;
-        string mimeType = bodyObject.GetProperty("mimeType").GetString()!;
-        string parentId = bodyObject.GetProperty("parents")[0].GetString()!;
-        DateTimeOffset? modifiedTime = null;
-        if (
-            bodyObject.TryGetProperty("modifiedTime", out JsonElement modifiedTimeElement)
-            && modifiedTimeElement.ValueKind == JsonValueKind.String
-            && DateTimeOffset.TryParse(
-                modifiedTimeElement.GetString(),
-                CultureInfo.InvariantCulture,
-                DateTimeStyles.RoundtripKind,
-                out DateTimeOffset parsedModifiedTime
-            )
-        )
-        {
-            modifiedTime = parsedModifiedTime;
-        }
-
-        string id = $"created-{files.Count + 1}";
-        files.Add(
-            new FakeDriveFile(Id: id, ParentId: parentId, Name: name, MimeType: mimeType, ModifiedTime: modifiedTime)
-        );
-
-        string response = JsonSerializer.Serialize(
-            new
-            {
-                id,
-                name,
-                mimeType,
-                parents = new[] { parentId },
-            }
-        );
-        return Json(HttpStatusCode.OK, response);
-    }
-
     private static Dictionary<string, string> ParseQuery(string query)
     {
         Dictionary<string, string> values = new(StringComparer.Ordinal);
@@ -251,34 +156,5 @@ internal sealed class FakeGoogleDriveServer
             builder.Append(c);
         }
         return builder.ToString();
-    }
-
-    private static HttpResponseMessage Json(HttpStatusCode statusCode, string json)
-    {
-        return new HttpResponseMessage(statusCode)
-        {
-            Content = new StringContent(json, Encoding.UTF8, "application/json"),
-        };
-    }
-
-    private sealed class RecordingHttpMessageHandler : HttpMessageHandler
-    {
-        private readonly Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> respond;
-
-        public RecordingHttpMessageHandler(
-            Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> respond
-        )
-        {
-            this.respond = respond;
-        }
-
-        protected override Task<HttpResponseMessage> SendAsync(
-            HttpRequestMessage request,
-            CancellationToken cancellationToken
-        )
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            return respond(request, cancellationToken);
-        }
     }
 }

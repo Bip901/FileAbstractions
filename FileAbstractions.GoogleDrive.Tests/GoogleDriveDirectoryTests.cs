@@ -1,3 +1,4 @@
+using FileAbstractions.GoogleDrive.Tests.Fakes;
 using Xunit;
 
 namespace FileAbstractions.GoogleDrive.Tests;
@@ -147,8 +148,8 @@ public class GoogleDriveDirectoryTests
         using GoogleDriveFS fs = new(server.CreateService());
         GoogleDriveDirectory root = new(fs, relativePath: "");
 
-        await Assert.ThrowsAsync<ArgumentException>(
-            async () => await root.MakeDirAsync(name, new FileAttributes(), TestContext.Current.CancellationToken)
+        await Assert.ThrowsAsync<ArgumentException>(async () =>
+            await root.MakeDirAsync(name, new FileAttributes(), TestContext.Current.CancellationToken)
         );
         Assert.Equal(0, server.RequestCount);
     }
@@ -161,9 +162,8 @@ public class GoogleDriveDirectoryTests
         GoogleDriveDirectory root = new(fs, relativePath: "");
         IVirtualDirectory missing = root.GetChildDir("missing");
 
-        await Assert.ThrowsAsync<FileNotFoundException>(
-            async () =>
-                await missing.MakeDirAsync("child", new FileAttributes(), TestContext.Current.CancellationToken)
+        await Assert.ThrowsAsync<FileNotFoundException>(async () =>
+            await missing.MakeDirAsync("child", new FileAttributes(), TestContext.Current.CancellationToken)
         );
     }
 
