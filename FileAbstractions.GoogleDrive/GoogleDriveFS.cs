@@ -10,7 +10,7 @@ namespace FileAbstractions.GoogleDrive;
 /// <summary>
 /// An instance of a Google Drive FileSystem shared by all files and directories within it.
 /// </summary>
-public sealed class GoogleDriveFS
+public sealed class GoogleDriveFS : IDisposable
 {
     /// <summary>
     /// An alias for the My Drive root directory ID.
@@ -144,5 +144,11 @@ public sealed class GoogleDriveFS
     internal static string EscapeDriveQueryStringLiteral(string value)
     {
         return value.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("'", "\\'", StringComparison.Ordinal);
+    }
+
+    /// <inheritdoc/>
+    public void Dispose()
+    {
+        DriveService.Dispose();
     }
 }

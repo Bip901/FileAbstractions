@@ -20,7 +20,8 @@ public class GoogleDriveDirectoryTests
             ),
             new FakeDriveFile(Id: "other", ParentId: "somewhere-else", Name: "ignored.txt")
         );
-        GoogleDriveDirectory directory = new(new GoogleDriveFS(server.CreateService()), relativePath: "");
+        using GoogleDriveFS fs = new(server.CreateService());
+        GoogleDriveDirectory directory = new(fs, relativePath: "");
 
         List<FileEntry> children = await ToListAsync(directory.ListChildren(TestContext.Current.CancellationToken));
 
@@ -42,7 +43,8 @@ public class GoogleDriveDirectoryTests
             new FakeDriveFile(Id: "dir-id", ParentId: "root", Name: "dir", MimeType: GoogleDriveFS.FolderMimeType),
             new FakeDriveFile(Id: "child-id", ParentId: "dir-id", Name: "child.txt", MimeType: "text/plain", Size: 1)
         );
-        GoogleDriveDirectory directory = new(new GoogleDriveFS(server.CreateService()), relativePath: "dir");
+        using GoogleDriveFS fs = new(server.CreateService());
+        GoogleDriveDirectory directory = new(fs, relativePath: "dir");
 
         List<FileEntry> children = await ToListAsync(directory.ListChildren(TestContext.Current.CancellationToken));
 
@@ -62,7 +64,8 @@ public class GoogleDriveDirectoryTests
         {
             MaxPageSize = 2,
         };
-        GoogleDriveDirectory directory = new(new GoogleDriveFS(server.CreateService()), relativePath: "");
+        using GoogleDriveFS fs = new(server.CreateService());
+        GoogleDriveDirectory directory = new(fs, relativePath: "");
 
         List<FileEntry> children = await ToListAsync(directory.ListChildren(TestContext.Current.CancellationToken));
 

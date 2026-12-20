@@ -8,7 +8,7 @@ public class GoogleDriveFSTests
     public async Task EmptyPathReturnsConfiguredRootId()
     {
         FakeGoogleDriveServer server = new();
-        GoogleDriveFS fs = new(server.CreateService(), rootDirectoryId: "custom-root");
+        using GoogleDriveFS fs = new(server.CreateService(), rootDirectoryId: "custom-root");
 
         string id = await fs.GetFileIdAsync("", TestContext.Current.CancellationToken);
 
@@ -23,7 +23,7 @@ public class GoogleDriveFSTests
             new FakeDriveFile(Id: "dir-id", ParentId: "root", Name: "dir"),
             new FakeDriveFile(Id: "file-id", ParentId: "dir-id", Name: "file.txt")
         );
-        GoogleDriveFS fs = new(server.CreateService());
+        using GoogleDriveFS fs = new(server.CreateService());
 
         string dirId = await fs.GetFileIdAsync("dir", TestContext.Current.CancellationToken);
         string fileId = await fs.GetFileIdAsync("dir/file.txt", TestContext.Current.CancellationToken);
@@ -39,7 +39,7 @@ public class GoogleDriveFSTests
             new FakeDriveFile(Id: "dir-id", ParentId: "root", Name: "dir"),
             new FakeDriveFile(Id: "file-id", ParentId: "dir-id", Name: "file.txt")
         );
-        GoogleDriveFS fs = new(server.CreateService(), idCacheTTL: double.PositiveInfinity);
+        using GoogleDriveFS fs = new(server.CreateService(), idCacheTTL: double.PositiveInfinity);
 
         string first = await fs.GetFileIdAsync("dir/file.txt", TestContext.Current.CancellationToken);
         int requestsAfterFirstResolution = server.RequestCount;
@@ -54,7 +54,7 @@ public class GoogleDriveFSTests
     public async Task ResolvesAgainWhenCachedEntryHasExpired()
     {
         FakeGoogleDriveServer server = new(new FakeDriveFile(Id: "file-id", ParentId: "root", Name: "file.txt"));
-        GoogleDriveFS fs = new(server.CreateService(), idCacheTTL: 0);
+        using GoogleDriveFS fs = new(server.CreateService(), idCacheTTL: 0);
 
         _ = await fs.GetFileIdAsync("file.txt", TestContext.Current.CancellationToken);
         int requestsAfterFirstResolution = server.RequestCount;
@@ -68,7 +68,7 @@ public class GoogleDriveFSTests
     public async Task MissingPathThrowsFileNotFoundException()
     {
         FakeGoogleDriveServer server = new(new FakeDriveFile(Id: "dir-id", ParentId: "root", Name: "dir"));
-        GoogleDriveFS fs = new(server.CreateService());
+        using GoogleDriveFS fs = new(server.CreateService());
 
         FileNotFoundException exception = await Assert.ThrowsAsync<FileNotFoundException>(() =>
             fs.GetFileIdAsync("dir/missing.txt", TestContext.Current.CancellationToken)
@@ -94,7 +94,7 @@ public class GoogleDriveFSTests
                 CreatedTime: new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero)
             )
         );
-        GoogleDriveFS fs = new(server.CreateService());
+        using GoogleDriveFS fs = new(server.CreateService());
 
         string id = await fs.GetFileIdAsync("report.txt", TestContext.Current.CancellationToken);
 
@@ -106,7 +106,7 @@ public class GoogleDriveFSTests
     {
         const string name = "it's \\ fine";
         FakeGoogleDriveServer server = new(new FakeDriveFile(Id: "special-id", ParentId: "root", Name: name));
-        GoogleDriveFS fs = new(server.CreateService());
+        using GoogleDriveFS fs = new(server.CreateService());
 
         string id = await fs.GetFileIdAsync(name, TestContext.Current.CancellationToken);
 
@@ -120,7 +120,7 @@ public class GoogleDriveFSTests
     public async Task InvalidPathsThrowArgumentException(string path)
     {
         FakeGoogleDriveServer server = new(new FakeDriveFile(Id: "file-id", ParentId: "root", Name: "a"));
-        GoogleDriveFS fs = new(server.CreateService());
+        using GoogleDriveFS fs = new(server.CreateService());
 
         await Assert.ThrowsAsync<ArgumentException>(() =>
             fs.GetFileIdAsync(path, TestContext.Current.CancellationToken)
@@ -132,7 +132,7 @@ public class GoogleDriveFSTests
     public async Task CanceledTokenThrowsBeforeQueryingDrive()
     {
         FakeGoogleDriveServer server = new(new FakeDriveFile(Id: "file-id", ParentId: "root", Name: "a"));
-        GoogleDriveFS fs = new(server.CreateService());
+        using GoogleDriveFS fs = new(server.CreateService());
         using CancellationTokenSource cancellation = new();
         cancellation.Cancel();
 
