@@ -50,16 +50,21 @@ internal sealed class FakeGoogleDriveServer
 
     public DriveService CreateService()
     {
-        RecordingHttpMessageHandler handler = new(Handle);
+        RecordingHttpMessageHandler handler = new(HandleAsync);
         HttpClientFromMessageHandlerFactory factory = new(
             _ => new HttpClientFromMessageHandlerFactory.ConfiguredHttpMessageHandler(handler, false, false)
         );
-        return new DriveService(new BaseClientService.Initializer { HttpClientFactory = factory });
+        return new DriveService(new BaseClientService.Initializer { HttpClientFactory = factory, GZipEnabled = false });
     }
 
-    private HttpResponseMessage Handle(HttpRequestMessage request)
+    private async Task<HttpResponseMessage> HandleAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         RequestUris.Add(request.RequestUri!);
+
+        if (request.Method == HttpMethod.Post && request.RequestUri!.AbsolutePath == "/drive/v3/files")
+        {
+            return await HandleCreateAsync(request, cancellationToken).ConfigureAwait(false);
+        }
 
         if (request.Method != HttpMethod.Get || request.RequestUri!.AbsolutePath != "/drive/v3/files")
         {
@@ -163,6 +168,50 @@ internal sealed class FakeGoogleDriveServer
         return Json(HttpStatusCode.OK, response);
     }
 
+    private async Task<HttpResponseMessage> HandleCreateAsync(
+        HttpRequestMessage request,
+        CancellationToken cancellationToken
+    )
+    {
+        string body = await request.Content!.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        using JsonDocument document = JsonDocument.Parse(body);
+        JsonElement bodyObject = document.RootElement;
+
+        string name = bodyObject.GetProperty("name").GetString()!;
+        string mimeType = bodyObject.GetProperty("mimeType").GetString()!;
+        string parentId = bodyObject.GetProperty("parents")[0].GetString()!;
+        DateTimeOffset? modifiedTime = null;
+        if (
+            bodyObject.TryGetProperty("modifiedTime", out JsonElement modifiedTimeElement)
+            && modifiedTimeElement.ValueKind == JsonValueKind.String
+            && DateTimeOffset.TryParse(
+                modifiedTimeElement.GetString(),
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.RoundtripKind,
+                out DateTimeOffset parsedModifiedTime
+            )
+        )
+        {
+            modifiedTime = parsedModifiedTime;
+        }
+
+        string id = $"created-{files.Count + 1}";
+        files.Add(
+            new FakeDriveFile(Id: id, ParentId: parentId, Name: name, MimeType: mimeType, ModifiedTime: modifiedTime)
+        );
+
+        string response = JsonSerializer.Serialize(
+            new
+            {
+                id,
+                name,
+                mimeType,
+                parents = new[] { parentId },
+            }
+        );
+        return Json(HttpStatusCode.OK, response);
+    }
+
     private static Dictionary<string, string> ParseQuery(string query)
     {
         Dictionary<string, string> values = new(StringComparer.Ordinal);
@@ -214,9 +263,11 @@ internal sealed class FakeGoogleDriveServer
 
     private sealed class RecordingHttpMessageHandler : HttpMessageHandler
     {
-        private readonly Func<HttpRequestMessage, HttpResponseMessage> respond;
+        private readonly Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> respond;
 
-        public RecordingHttpMessageHandler(Func<HttpRequestMessage, HttpResponseMessage> respond)
+        public RecordingHttpMessageHandler(
+            Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> respond
+        )
         {
             this.respond = respond;
         }
@@ -227,7 +278,7 @@ internal sealed class FakeGoogleDriveServer
         )
         {
             cancellationToken.ThrowIfCancellationRequested();
-            return Task.FromResult(respond(request));
+            return respond(request, cancellationToken);
         }
     }
 }

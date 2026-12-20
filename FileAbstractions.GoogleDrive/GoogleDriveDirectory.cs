@@ -49,7 +49,36 @@ public class GoogleDriveDirectory : GoogleDriveFileOrDirectory, IVirtualDirector
         CancellationToken cancellationToken
     )
     {
-        throw new NotImplementedException();
+        SanitizeName(name);
+        return MakeDirInternalAsync(name.ToString(), attributes, cancellationToken);
+    }
+
+    private async Task<IVirtualDirectory> MakeDirInternalAsync(
+        string childName,
+        FileAttributes attributes,
+        CancellationToken cancellationToken
+    )
+    {
+        string parentId = await FileSystem.GetFileIdAsync(RelativePath, cancellationToken).ConfigureAwait(false);
+
+        File driveFile = new()
+        {
+            Name = childName,
+            MimeType = GoogleDriveFS.FolderMimeType,
+            Parents = [parentId],
+        };
+        if (attributes.LastModifiedTime is DateTimeOffset lastModifiedTime)
+        {
+            driveFile.ModifiedTimeDateTimeOffset = lastModifiedTime;
+        }
+
+        FilesResource.CreateRequest request = FileSystem.DriveService.Files.Create(driveFile);
+        request.Fields = "id";
+        File created = await request.ExecuteAsync(cancellationToken).ConfigureAwait(false);
+
+        string childPath = JoinRelativePath(childName);
+        FileSystem.PutIdInCache(childPath, created.Id);
+        return NewDir(childPath);
     }
 
     /// <inheritdoc/>

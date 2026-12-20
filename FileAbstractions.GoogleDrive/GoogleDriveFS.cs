@@ -1,4 +1,6 @@
 using System;
+using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
@@ -46,8 +48,7 @@ public sealed class GoogleDriveFS : IDisposable
     /// <summary>
     /// Maps relative paths from this filesystem's root to their IDs, where an empty string is the root directory.
     /// </summary>
-    internal IdCache IdCache { get; }
-
+    private readonly IdCache idCache;
     private readonly Lock idCacheLock = new();
 
     /// <summary>
@@ -64,7 +65,7 @@ public sealed class GoogleDriveFS : IDisposable
         DriveService = driveService;
         RootDirectoryId = rootDirectoryId;
         Spaces = spaces;
-        IdCache = new(idCacheCapacity, idCacheTTL);
+        idCache = new(idCacheCapacity, idCacheTTL);
     }
 
     /// <summary>
@@ -88,15 +89,10 @@ public sealed class GoogleDriveFS : IDisposable
         {
             return RootDirectoryId;
         }
-
-        lock (idCacheLock)
+        if (TryGetCachedId(relativePath, out string? cachedId))
         {
-            if (IdCache.TryGetValue(relativePath, out LRUCache<string, string>.Entry? entry))
-            {
-                return entry.value;
-            }
+            return cachedId;
         }
-
         string parentPath = PathParser
             .GetParentDirectory(relativePath, out ReadOnlySpan<char> fileName, allowTrailingSeparator: false)
             .ToString();
@@ -109,10 +105,7 @@ public sealed class GoogleDriveFS : IDisposable
                 relativePath
             );
 
-        lock (idCacheLock)
-        {
-            IdCache.Set(relativePath, id);
-        }
+        PutIdInCache(relativePath, id);
         return id;
     }
 
@@ -136,6 +129,31 @@ public sealed class GoogleDriveFS : IDisposable
             return null;
         }
         return result.Files[0].Id;
+    }
+
+    internal bool TryGetCachedId(string relativePath, [NotNullWhen(true)] out string? id)
+    {
+        lock (idCacheLock)
+        {
+            if (idCache.TryGetValue(relativePath, out LRUCache<string, string>.Entry? entry))
+            {
+                id = entry.value;
+                return true;
+            }
+        }
+        id = null;
+        return false;
+    }
+
+    /// <param name="relativePath">The relative path of the entry to insert.</param>
+    /// <param name="id">The cached file id.</param>
+    /// <param name="startTimestamp">The <see cref="Stopwatch.GetTimestamp()"/> when the entry was obtained, or 0 to set it to the current time.</param>
+    internal void PutIdInCache(string relativePath, string id, long startTimestamp = 0)
+    {
+        lock (idCacheLock)
+        {
+            idCache.Set(relativePath, id, startTimestamp);
+        }
     }
 
     /// <summary>

@@ -73,6 +73,100 @@ public class GoogleDriveDirectoryTests
         Assert.True(server.RequestCount >= 2);
     }
 
+    [Fact]
+    public async Task MakeDirCreatesFolderUnderRoot()
+    {
+        FakeGoogleDriveServer server = new();
+        using GoogleDriveFS fs = new(server.CreateService());
+        GoogleDriveDirectory root = new(fs, relativePath: "");
+
+        IVirtualDirectory created = await root.MakeDirAsync(
+            "docs",
+            new FileAttributes(),
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Equal("docs", Assert.IsType<GoogleDriveDirectory>(created).RelativePath);
+        List<FileEntry> children = await ToListAsync(root.ListChildren(TestContext.Current.CancellationToken));
+        FileEntry child = Assert.Single(children);
+        Assert.Equal("docs", child.Name);
+        Assert.True(child.IsDirectory);
+        Assert.Null(child.Attributes.FileSize);
+    }
+
+    [Fact]
+    public async Task MakeDirCreatesNestedFolder()
+    {
+        FakeGoogleDriveServer server = new();
+        using GoogleDriveFS fs = new(server.CreateService());
+        GoogleDriveDirectory root = new(fs, relativePath: "");
+
+        IVirtualDirectory docs = await root.MakeDirAsync(
+            "docs",
+            new FileAttributes(),
+            TestContext.Current.CancellationToken
+        );
+        IVirtualDirectory sub = await docs.MakeDirAsync(
+            "sub",
+            new FileAttributes(),
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Equal("docs/sub", Assert.IsType<GoogleDriveDirectory>(sub).RelativePath);
+        List<FileEntry> children = await ToListAsync(docs.ListChildren(TestContext.Current.CancellationToken));
+        FileEntry child = Assert.Single(children);
+        Assert.Equal("sub", child.Name);
+        Assert.True(child.IsDirectory);
+    }
+
+    [Fact]
+    public async Task MakeDirAppliesLastModifiedTime()
+    {
+        DateTimeOffset modified = new(2024, 3, 4, 5, 6, 7, TimeSpan.Zero);
+        FakeGoogleDriveServer server = new();
+        using GoogleDriveFS fs = new(server.CreateService());
+        GoogleDriveDirectory root = new(fs, relativePath: "");
+
+        await root.MakeDirAsync(
+            "docs",
+            new FileAttributes() { LastModifiedTime = modified },
+            TestContext.Current.CancellationToken
+        );
+
+        List<FileEntry> children = await ToListAsync(root.ListChildren(TestContext.Current.CancellationToken));
+        Assert.Equal(modified, Assert.Single(children).Attributes.LastModifiedTime);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("a/b")]
+    [InlineData("a\0b")]
+    public async Task MakeDirRejectsInvalidNames(string name)
+    {
+        FakeGoogleDriveServer server = new();
+        using GoogleDriveFS fs = new(server.CreateService());
+        GoogleDriveDirectory root = new(fs, relativePath: "");
+
+        await Assert.ThrowsAsync<ArgumentException>(
+            async () => await root.MakeDirAsync(name, new FileAttributes(), TestContext.Current.CancellationToken)
+        );
+        Assert.Equal(0, server.RequestCount);
+    }
+
+    [Fact]
+    public async Task MakeDirThrowsWhenParentDoesNotExist()
+    {
+        FakeGoogleDriveServer server = new();
+        using GoogleDriveFS fs = new(server.CreateService());
+        GoogleDriveDirectory root = new(fs, relativePath: "");
+        IVirtualDirectory missing = root.GetChildDir("missing");
+
+        await Assert.ThrowsAsync<FileNotFoundException>(
+            async () =>
+                await missing.MakeDirAsync("child", new FileAttributes(), TestContext.Current.CancellationToken)
+        );
+    }
+
     private static async Task<List<T>> ToListAsync<T>(IAsyncEnumerable<T> source)
     {
         List<T> items = [];
