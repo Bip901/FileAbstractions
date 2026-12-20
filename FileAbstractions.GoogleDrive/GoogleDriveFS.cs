@@ -110,7 +110,7 @@ public sealed class GoogleDriveFS : IDisposable
     }
 
     /// <summary>
-    /// Returns the ID of the oldest-created child named <paramref name="name"/> under <paramref name="parentId"/>, or <see langword="null"/> if none exists.
+    /// Returns the ID of the newest-created child named <paramref name="name"/> under <paramref name="parentId"/>, or <see langword="null"/> if none exists.
     /// </summary>
     /// <exception cref="OperationCanceledException"/>
     private async Task<string?> FindChildIdAsync(string parentId, string name, CancellationToken cancellationToken)
@@ -119,7 +119,7 @@ public sealed class GoogleDriveFS : IDisposable
         request.Q =
             $"'{EscapeDriveQueryStringLiteral(parentId)}' in parents and name='{EscapeDriveQueryStringLiteral(name)}' and trashed=false";
         request.Fields = "files(id)";
-        request.OrderBy = "createdTime";
+        request.OrderBy = "createdTime desc";
         request.PageSize = 1;
         request.Spaces = Spaces;
 

@@ -85,6 +85,14 @@ public class LocalDirectory(string localPath) : LocalFileOrDirectory(localPath),
     {
         SanitizeName(name);
         string newDirPath = Path.Join(LocalPath, name);
+        if (!Directory.Exists(LocalPath))
+        {
+            throw new DirectoryNotFoundException($"Directory not found: {LocalPath}");
+        }
+        if (Directory.Exists(newDirPath))
+        {
+            throw new IOException($"Directory already exists: {newDirPath}");
+        }
         DirectoryInfo dirInfo = Directory.CreateDirectory(newDirPath);
         SetAttributes(dirInfo, attributes);
         return Task.FromResult((IVirtualDirectory)NewDir(newDirPath));

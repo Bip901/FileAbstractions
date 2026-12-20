@@ -79,27 +79,27 @@ public class GoogleDriveFSTests
     }
 
     [Fact]
-    public async Task DuplicateNamesResolveToOldestCreatedFile()
+    public async Task DuplicateNamesResolveToNewestCreatedFile()
     {
         FakeGoogleDriveServer server = new(
             new FakeDriveFile(
-                Id: "newer",
-                ParentId: "root",
-                Name: "report.txt",
-                CreatedTime: new DateTimeOffset(2024, 2, 1, 0, 0, 0, TimeSpan.Zero)
-            ),
-            new FakeDriveFile(
-                Id: "oldest",
+                Id: "older",
                 ParentId: "root",
                 Name: "report.txt",
                 CreatedTime: new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero)
+            ),
+            new FakeDriveFile(
+                Id: "newest",
+                ParentId: "root",
+                Name: "report.txt",
+                CreatedTime: new DateTimeOffset(2024, 2, 1, 0, 0, 0, TimeSpan.Zero)
             )
         );
         using GoogleDriveFS fs = new(server.CreateService());
 
         string id = await fs.GetFileIdAsync("report.txt", TestContext.Current.CancellationToken);
 
-        Assert.Equal("oldest", id);
+        Assert.Equal("newest", id);
     }
 
     [Fact]

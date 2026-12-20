@@ -52,14 +52,32 @@ internal sealed partial class FakeGoogleDriveServer
             );
         }
 
-        if (
-            query.TryGetValue("orderBy", out string? orderBy)
-            && string.Equals(orderBy, "createdTime", StringComparison.Ordinal)
-        )
+        if (query.TryGetValue("orderBy", out string? orderBy))
         {
-            matches = matches
-                .OrderBy(file => file.CreatedTime ?? DateTimeOffset.MaxValue)
-                .ThenBy(file => file.Id, StringComparer.Ordinal);
+            string[] orderByParts = orderBy.Split(
+                ' ',
+                StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
+            );
+            string orderByField = orderByParts.Length > 0 ? orderByParts[0] : string.Empty;
+            string orderByDirection = orderByParts.Length > 1 ? orderByParts[1] : "asc";
+
+            if (string.Equals(orderByField, "createdTime", StringComparison.Ordinal))
+            {
+                bool descending = string.Equals(orderByDirection, "desc", StringComparison.Ordinal);
+                matches = descending
+                    ? matches
+                        .OrderByDescending(file => file.CreatedTime ?? DateTimeOffset.MinValue)
+                        .ThenBy(file => file.Id, StringComparer.Ordinal)
+                    : matches
+                        .OrderBy(file => file.CreatedTime ?? DateTimeOffset.MaxValue)
+                        .ThenBy(file => file.Id, StringComparer.Ordinal);
+            }
+            else
+            {
+                matches = matches
+                    .OrderBy(file => file.Name, StringComparer.Ordinal)
+                    .ThenBy(file => file.Id, StringComparer.Ordinal);
+            }
         }
         else
         {

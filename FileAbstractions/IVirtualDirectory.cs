@@ -42,6 +42,8 @@ public interface IVirtualDirectory : IVirtualFileOrDirectory
 
     /// <summary>
     /// Creates an empty directory.
+    /// This behaves like mkdir, which means it will <b>not</b> create parents.
+    /// On filesystems that require unique file names, fails with <see cref="IOException"/> if the target already exists.
     /// </summary>
     /// <exception cref="ArgumentException"><paramref name="name"/> is not a valid file name in this filesystem, e.g. empty.</exception>
     /// <exception cref="DirectoryNotFoundException">Either this directory or one of its parents do not exist.</exception>
