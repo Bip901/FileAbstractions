@@ -24,7 +24,8 @@ public class GoogleDriveDirectory : GoogleDriveFileOrDirectory, IVirtualDirector
     /// <inheritdoc/>
     public IVirtualFile GetChildFile(ReadOnlySpan<char> name)
     {
-        throw new NotImplementedException();
+        SanitizeName(name);
+        return NewFile(JoinRelativePath(name.ToString()));
     }
 
     /// <inheritdoc/>
@@ -37,7 +38,8 @@ public class GoogleDriveDirectory : GoogleDriveFileOrDirectory, IVirtualDirector
     /// <inheritdoc/>
     public IVirtualFileOrDirectory GetChild(ReadOnlySpan<char> name)
     {
-        throw new NotImplementedException();
+        SanitizeName(name);
+        return new GoogleDriveFileOrDirectory(FileSystem, JoinRelativePath(name.ToString()));
     }
 
     /// <inheritdoc/>
@@ -121,6 +123,17 @@ public class GoogleDriveDirectory : GoogleDriveFileOrDirectory, IVirtualDirector
             return this;
         }
         return NewDir(GoogleDrivePathJoin(relativePath.ToString()));
+    }
+
+    /// <inheritdoc/>
+    public IVirtualFile GetDescendantFile(ReadOnlySpan<char> relativePath)
+    {
+        return NewFile(GoogleDrivePathJoin(relativePath.ToString()));
+    }
+
+    private GoogleDriveFile NewFile(string path)
+    {
+        return new GoogleDriveFile(FileSystem, path);
     }
 
     private GoogleDriveDirectory NewDir(string path)

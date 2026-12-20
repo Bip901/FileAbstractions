@@ -7,9 +7,13 @@ namespace FileAbstractions.GoogleDrive;
 /// <summary>
 /// An implementation of <see cref="IVirtualFileOrDirectory"/> backed by Google Drive.
 /// </summary>
+/// <remarks>
+/// Direct instances represent an item whose type, file or directory, has not been determined.
+/// Prefer <see cref="GoogleDriveFile"/> or <see cref="GoogleDriveDirectory"/> when the type is known.
+/// </remarks>
 /// <param name="googleDriveFS">The Google Drive filesystem instance.</param>
 /// <param name="relativePath">The relative path of this item from the <paramref name="googleDriveFS"/> root directory.</param>
-public abstract class GoogleDriveFileOrDirectory(GoogleDriveFS googleDriveFS, string relativePath)
+public class GoogleDriveFileOrDirectory(GoogleDriveFS googleDriveFS, string relativePath)
     : IMovable,
         IVirtualFileOrDirectory
 {
