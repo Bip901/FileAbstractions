@@ -34,7 +34,10 @@ public static class PathParser
     /// Makes absolute paths relative, and relative paths relative to the next subdirectory.
     /// For example: "/a/b/c" -> "a/b/c"; "a/b/c" -> "b/c"; "b/c" -> "c"; "c" -> ""
     /// </summary>
-    private static ReadOnlyMemory<char> StripFirstComponent(ReadOnlyMemory<char> path, out ReadOnlyMemory<char> firstComponent)
+    private static ReadOnlyMemory<char> StripFirstComponent(
+        ReadOnlyMemory<char> path,
+        out ReadOnlyMemory<char> firstComponent
+    )
     {
         int nextSeparator = path.Span.IndexOf(DIRECTORY_SEPARATOR_CHAR);
         if (nextSeparator == -1)
