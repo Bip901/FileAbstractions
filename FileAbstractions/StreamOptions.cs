@@ -12,4 +12,11 @@ public sealed class StreamOptions
     /// Whether the caller plans to call <see cref="Stream.Seek"/> on the returned stream.
     /// </summary>
     public bool SeekingDesired { get; set; }
+
+    /// <summary>
+    /// Desired <see cref="FileShare"/> mode, or null if the caller doesn't care.
+    /// The callee should not throw an exception if an unsupported file share mode is requested,
+    /// but rather silently ignore it.
+    /// </summary>
+    public FileShare? FileShare { get; set; }
 }

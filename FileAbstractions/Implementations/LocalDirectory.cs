@@ -124,14 +124,14 @@ public class LocalDirectory(string localPath) : LocalFileOrDirectory(localPath),
         return NewFile(LocalPathJoin(relativePath.ToString()));
     }
 
-    private LocalFile NewFile(string path)
+    private static LocalFile NewFile(string path)
     {
-        return new LocalFile(path) { FileShare = FileShare };
+        return new LocalFile(path);
     }
 
-    private LocalDirectory NewDir(string path)
+    private static LocalDirectory NewDir(string path)
     {
-        return new LocalDirectory(path) { FileShare = FileShare };
+        return new LocalDirectory(path);
     }
 
     private string LocalPathJoin(string pureRelativePath)
