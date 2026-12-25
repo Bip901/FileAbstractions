@@ -14,6 +14,9 @@ public class GoogleDriveFile(GoogleDriveFS googleDriveFS, string relativePath)
         IReadableWriteable
 {
     /// <inheritdoc/>
+    public bool WriteStreamIsCommitOnDispose => true;
+
+    /// <inheritdoc/>
     public Task<Stream> OpenReadAsync(FileMode fileMode, StreamOptions options, CancellationToken cancellationToken)
     {
         throw new NotImplementedException();

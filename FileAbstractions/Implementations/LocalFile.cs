@@ -19,6 +19,9 @@ public class LocalFile(string localPath)
     public ulong Size => (ulong)new FileInfo(LocalPath).Length;
 
     /// <inheritdoc/>
+    public bool WriteStreamIsCommitOnDispose => false;
+
+    /// <inheritdoc/>
     protected override void MoveTo(string newPath, bool allowOverwrite)
     {
         File.Move(LocalPath, newPath, allowOverwrite);
