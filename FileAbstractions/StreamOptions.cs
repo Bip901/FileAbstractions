@@ -19,4 +19,11 @@ public sealed class StreamOptions
     /// but rather silently ignore it.
     /// </summary>
     public FileShare? FileShare { get; set; }
+
+    /// <summary>
+    /// How far ahead, in bytes, does the caller intend to read into the stream (past the Position at the initial read) over its lifetime.
+    /// Defaults to -1, i.e. the caller doesn't care/know.
+    /// </summary>
+    /// <remarks>This only affects reads. Negative values should be treated as -1.</remarks>
+    public long IntendedReadLength { get; set; } = -1;
 }
